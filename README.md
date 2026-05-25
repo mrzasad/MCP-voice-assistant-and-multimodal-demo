@@ -1,105 +1,152 @@
-# Week 7 Project
 
-Two labs you'll build this week:
+# Project Overview
 
-| Lab | Folder | What you'll build |
+This repository contains two AI applications:
+
+| Project | Folder | Description |
 |---|---|---|
-| **Vault-AI** | `Vault-AI/` | A banking MCP server (FastMCP) + a LangGraph ReAct agent with a Streamlit UI that calls it. |
-| **Voice-AI-Bot** | `Voice-AI-Bot/` | A multimodal Streamlit chatbot powered by Google Gemini, with Speechmatics STT and TTS. |
+| **Vault-AI** | `Vault-AI/` | A banking MCP server built with FastMCP, paired with a LangGraph ReAct agent and Streamlit UI. |
+| **Voice-AI-Bot** | `Voice-AI-Bot/` | A multimodal Streamlit chatbot powered by Google Gemini with Speechmatics STT/TTS support. |
 
-Both labs share **one** virtual environment and **one** `requirements.txt`.
+Both projects share a single virtual environment and a common `requirements.txt`.
 
 ---
 
-## 1. Prerequisites
+# 1. Prerequisites
 
 - Python 3.10+ (3.12 recommended)
-- `ffmpeg` on your PATH (needed by Voice-AI-Bot):
-  - macOS: `brew install ffmpeg`
-  - Linux: `sudo apt install ffmpeg`
-  - Windows: <https://ffmpeg.org/download.html>
-  - Verify: `ffmpeg -version`
+- `ffmpeg` installed and available on your PATH (required for Voice-AI-Bot)
 
-You'll also need API keys (all have free tiers):
-- **Groq** — for the LangGraph agent's LLM. <https://console.groq.com/keys>
-- **Google AI Studio (GenAI)** — for Gemini. <https://aistudio.google.com/app/apikey>
-- **Speechmatics** — for STT/TTS. <https://portal.speechmatics.com/>
+## Install ffmpeg
+
+### macOS
+```bash
+brew install ffmpeg
+```
+
+### Linux
+```bash
+sudo apt install ffmpeg
+```
+
+### Windows
+Download from: https://ffmpeg.org/download.html
+
+Verify installation:
+```bash
+ffmpeg -version
+```
 
 ---
 
-## 2. One-shot setup
+# 2. API Keys
 
-From the project root:
+You'll need the following API keys (all offer free tiers):
+
+- **Groq** — Used by the LangGraph agent LLM  
+  https://console.groq.com/keys
+
+- **Google AI Studio (Gemini)**  
+  https://aistudio.google.com/app/apikey
+
+- **Speechmatics** — Speech-to-Text and Text-to-Speech  
+  https://portal.speechmatics.com/
+
+---
+
+# 3. Setup
+
+From the project root, run:
 
 ```bash
 ./setup.sh
 ```
 
-(Use `./setup.sh uv` if you have [`uv`](https://github.com/astral-sh/uv) installed — it's much faster.)
+If you have `uv` installed, you can use:
 
-This creates `.venv/` and installs everything in `requirements.txt`.
+```bash
+./setup.sh uv
+```
 
-Then create your `.env`:
+This creates the `.venv/` virtual environment and installs all dependencies from `requirements.txt`.
+
+Next, create your environment file:
 
 ```bash
 cp .env.example .env
 ```
 
-Open `.env` and paste in your API keys.
+Open `.env` and add your API keys.
 
 ---
 
-## 3. Run the labs
+# 4. Activate the Environment
 
-In **every new terminal**, activate the environment first:
+In every new terminal session, activate the virtual environment first:
 
 ```bash
 source .venv/bin/activate
 ```
 
-### Vault-AI (two terminals)
+---
 
-**Terminal 1 — start the MCP server:**
+# 5. Running the Applications
+
+## Vault-AI
+
+### Terminal 1 — Start the MCP Server
+
 ```bash
 cd Vault-AI/MCP-Server
 python banking_mcp_lab.py
 ```
 
-**Terminal 2 — start the agent UI:**
+### Terminal 2 — Start the Streamlit Agent UI
+
 ```bash
 cd Vault-AI/Agent-Client
 streamlit run app.py
 ```
 
-### Voice-AI-Bot (one terminal)
+---
+
+## Voice-AI-Bot
 
 ```bash
 cd Voice-AI-Bot
 streamlit run voice_bot_lab.py
 ```
 
-For each lab, follow the `snippets.txt` file inside the folder and paste the snippets into the matching `=== STEP N ===` markers in the scaffold.
+---
 
-Each folder also has a `run_commands.txt` with the exact commands in case you need them again.
+# 6. Development Workflow
+
+Each project includes:
+
+- `snippets.txt` — Code snippets to paste into scaffolded files
+- `run_commands.txt` — Quick reference for startup commands
+
+Follow the `=== STEP N ===` markers inside the scaffold files when adding snippets.
 
 ---
 
-## 4. Project layout
+# 7. Project Structure
 
-```
-Week7_Project/
+```text
+Project/
 ├── README.md
-├── requirements.txt        # shared by both labs
-├── setup.sh                # creates .venv and installs deps
-├── .env.example            # copy to .env and fill in your keys
+├── requirements.txt
+├── setup.sh
+├── .env.example
 │
 ├── Vault-AI/
-│   ├── MCP-Server/         # paste snippets into banking_mcp_lab.py
+│   ├── MCP-Server/
 │   │   ├── banking_mcp_lab.py
 │   │   ├── snippets.txt
 │   │   ├── bank_data.db
 │   │   └── run_commands.txt
-│   └── Agent-Client/       # already built; just run it
+│   │
+│   └── Agent-Client/
 │       ├── app.py
 │       ├── agent.py
 │       ├── config.py
@@ -107,7 +154,7 @@ Week7_Project/
 │       ├── files/
 │       └── run_commands.txt
 │
-└── Voice-AI-Bot/           # paste snippets into voice_bot_lab.py
+└── Voice-AI-Bot/
     ├── voice_bot_lab.py
     ├── snippets.txt
     └── run_commands.txt
@@ -115,12 +162,45 @@ Week7_Project/
 
 ---
 
-## 5. Troubleshooting
+# 8. Troubleshooting
 
-- **`Could not find .env file...`** — You haven't created `.env` yet. Run `cp .env.example .env` and fill it in.
-- **`GROQ_API_KEY is missing...`** — Your `.env` exists but the key value is blank or wrong.
-- **`Port 5173 in use`** (Vault-AI) — Another MCP server is already running. Stop it first: `lsof -i :5173`.
-- **`ffmpeg: command not found`** — Install ffmpeg using the commands in section 1.
-- **`401 Unauthorized` from Speechmatics** — Your `SPEECHMATICS_API_KEY` in `.env` is wrong or expired.
+## `.env file not found`
+You have not created the `.env` file yet.
 
-Happy hacking! 🚀
+Run:
+
+```bash
+cp .env.example .env
+```
+
+Then add your API keys.
+
+---
+
+## `GROQ_API_KEY is missing`
+Your `.env` file exists, but the key is missing or invalid.
+
+---
+
+## `Port 5173 already in use`
+Another MCP server is already running.
+
+Find and stop it:
+
+```bash
+lsof -i :5173
+```
+
+---
+
+## `ffmpeg: command not found`
+Install ffmpeg using the instructions in the prerequisites section.
+
+---
+
+## `401 Unauthorized` from Speechmatics
+Your `SPEECHMATICS_API_KEY` is invalid, expired, or missing.
+
+---
+
+Happy building 🚀
