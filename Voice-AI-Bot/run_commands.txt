@@ -1,0 +1,19 @@
+Voice AI Bot — run commands
+============================
+
+Environment:
+  Create a .env file at the project root by copying .env.example:
+       cp .env.example .env
+  Then open .env and fill in:
+       GENAI_API_KEY=...
+       SPEECHMATICS_API_KEY=...
+
+Install Libs MacOS / Windows
+pip speechmatics-python google-genai speechmatics-tts
+
+Run the lab (from the project root in a fresh terminal):
+  1. cd Voice-AI-Bot
+  3. streamlit run voice_bot_lab.py
+
+Streamlit auto-reloads on file save — no manual restarts needed during
+the lab.

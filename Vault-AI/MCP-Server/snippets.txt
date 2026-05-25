@@ -1,0 +1,342 @@
+═══════════════════════════════════════════════════════════════════════════
+ BANKING MCP SERVER — LAB SNIPPETS
+═══════════════════════════════════════════════════════════════════════════
+
+How to use this file:
+  1. Open banking_mcp_lab.py side-by-side with this file.
+  2. For each snippet below, copy the code block and paste it into the
+     matching "=== STEP N ===" section in the scaffold.
+  3. Paste all 7 snippets in order. Don't restart the server in between.
+  4. At the end, we'll start the server and run the Agent-Client UI.
+
+The instructor will explain the concepts after each paste — pay attention
+to the CONCEPTS line in each snippet, that's what we're learning here.
+
+═══════════════════════════════════════════════════════════════════════════
+
+
+═══════════════════════════════════════════════════════════════════════════
+ SNIPPET 1 — open_account
+═══════════════════════════════════════════════════════════════════════════
+ WHAT:       Creates a new bank account with a unique account number.
+ CONCEPTS:   @mcp.tool decorator · type hints become JSON schema ·
+             description= is the LLM's docs · return strings (not raise)
+ PASTE AT:   # === STEP 1: open_account ===
+═══════════════════════════════════════════════════════════════════════════
+
+@mcp.tool(description="Open a new user account.")
+def open_account(name: str) -> str:
+
+    method = "open_account"
+
+    if not name or not isinstance(name, str):
+        log(method, "failed", reason="invalid_name", name=name)
+        return "Invalid name."
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT * FROM accounts WHERE LOWER(name)=?", (name.lower(),))
+    if cursor.fetchone():
+        conn.close()
+        log(method, "failed", reason="already_exists", name=name)
+        return f"Account already exists for {name}"
+
+    account_number = "ACC" + uuid.uuid4().hex[:8].upper()
+
+    cursor.execute(
+        "INSERT INTO accounts VALUES (?, ?, ?)",
+        (account_number, name, "0.00")
+    )
+
+    conn.commit()
+    conn.close()
+
+    log(method, "success",
+        name=name,
+        account_number=account_number)
+
+    return f"Account created successfully: {account_number}"
+
+
+═══════════════════════════════════════════════════════════════════════════
+ SNIPPET 2 — list_accounts
+═══════════════════════════════════════════════════════════════════════════
+ WHAT:       Returns every account (number + name) in the bank.
+ CONCEPTS:   read-only tool · no parameters · how the LLM "browses" state
+ PASTE AT:   # === STEP 2: list_accounts ===
+═══════════════════════════════════════════════════════════════════════════
+
+@mcp.tool(description="List all accounts.")
+def list_accounts() -> str:
+
+    method = "list_accounts"
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT distinct account_number, name FROM accounts")
+    rows = cursor.fetchall()
+
+    conn.close()
+
+    log(method, "success", count=len(rows))
+
+    if not rows:
+        return "No accounts."
+
+    return "\n".join([f"{r['account_number']} | {r['name']}" for r in rows])
+
+
+═══════════════════════════════════════════════════════════════════════════
+ SNIPPET 3 — deposit
+═══════════════════════════════════════════════════════════════════════════
+ WHAT:       Adds money to an account and records the transaction.
+ CONCEPTS:   Decimal (never float for money) · validation guards ·
+             writing to TWO tables (accounts + transactions)
+ PASTE AT:   # === STEP 3: deposit ===
+═══════════════════════════════════════════════════════════════════════════
+
+@mcp.tool(description="Deposit money.")
+def deposit(account_number: str, amount) -> str:
+
+    method = "deposit"
+
+    try:
+        amount = Decimal(str(amount))
+    except:
+        log(method, "failed", reason="invalid_amount", raw_amount=str(amount))
+        return "Invalid amount."
+
+    if amount <= 0:
+        log(method, "failed", reason="non_positive_amount", amount=str(amount))
+        return "Amount must be greater than zero."
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT balance FROM accounts WHERE account_number=?", (account_number,))
+    row = cursor.fetchone()
+
+    if not row:
+        conn.close()
+        log(method, "failed", reason="account_not_found", account_number=account_number)
+        return "Account not found."
+
+    new_balance = Decimal(row["balance"]) + amount
+
+    cursor.execute(
+        "UPDATE accounts SET balance=? WHERE account_number=?",
+        (str(new_balance), account_number)
+    )
+
+    cursor.execute(
+        "INSERT INTO transactions VALUES (NULL, ?, ?, ?, ?)",
+        (account_number, "deposit", str(amount), datetime.utcnow().isoformat())
+    )
+
+    conn.commit()
+    conn.close()
+
+    log(method, "success",
+        account_number=account_number,
+        amount=str(amount),
+        new_balance=str(new_balance))
+
+    return f"{amount} deposited. New balance: {new_balance}"
+
+
+═══════════════════════════════════════════════════════════════════════════
+ SNIPPET 4 — check_balance
+═══════════════════════════════════════════════════════════════════════════
+ WHAT:       Looks up an account and returns its current balance.
+ CONCEPTS:   simple read · returning formatted text the LLM can relay
+             verbatim to the user
+ PASTE AT:   # === STEP 4: check_balance ===
+═══════════════════════════════════════════════════════════════════════════
+
+@mcp.tool(description="Check balance.")
+def check_balance(account_number: str) -> str:
+
+    method = "check_balance"
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT name, balance FROM accounts WHERE account_number=?", (account_number,))
+    row = cursor.fetchone()
+
+    conn.close()
+
+    if not row:
+        log(method, "failed", reason="account_not_found")
+        return "Invalid account number."
+
+    log(method, "success", account_number=account_number)
+
+    return f"Account: {account_number} | Name: {row['name']} | Balance: {row['balance']}"
+
+
+═══════════════════════════════════════════════════════════════════════════
+ SNIPPET 5 — withdraw
+═══════════════════════════════════════════════════════════════════════════
+ WHAT:       Removes money from an account if funds are sufficient.
+ CONCEPTS:   business rules as return strings (not exceptions) ·
+             the "insufficient funds" pattern · LLM-friendly errors
+ PASTE AT:   # === STEP 5: withdraw ===
+═══════════════════════════════════════════════════════════════════════════
+
+@mcp.tool(description="Withdraw money.")
+def withdraw(account_number: str, amount) -> str:
+
+    method = "withdraw"
+
+    try:
+        amount = abs(Decimal(str(amount)))
+    except:
+        return "Invalid amount."
+
+    if amount <= 0:
+        return "Amount must be greater than zero."
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT balance FROM accounts WHERE account_number=?", (account_number,))
+    row = cursor.fetchone()
+
+    if not row:
+        conn.close()
+        log(method, "failed", reason="account_not_found")
+        return "Invalid account number."
+
+    balance = Decimal(row["balance"])
+
+    if amount > balance:
+        conn.close()
+        log(method, "failed", reason="insufficient_funds",
+            balance=str(balance),
+            attempted=str(amount))
+        return f"Insufficient funds. Balance: {balance}"
+
+    new_balance = balance - amount
+
+    cursor.execute(
+        "UPDATE accounts SET balance=? WHERE account_number=?",
+        (str(new_balance), account_number)
+    )
+
+    cursor.execute(
+        "INSERT INTO transactions VALUES (NULL, ?, ?, ?, ?)",
+        (account_number, "withdraw", str(amount), datetime.utcnow().isoformat())
+    )
+
+    conn.commit()
+    conn.close()
+
+    log(method, "success",
+        account_number=account_number,
+        amount=str(amount),
+        new_balance=str(new_balance))
+
+    return f"{amount} withdrawn. New balance: {new_balance}"
+
+
+═══════════════════════════════════════════════════════════════════════════
+ SNIPPET 6 — list_transactions
+═══════════════════════════════════════════════════════════════════════════
+ WHAT:       Returns every transaction (deposit + withdraw) for an account.
+ CONCEPTS:   reading the audit trail · the second table starts paying off ·
+             how tools compose ("deposit wrote here, now we read it")
+ PASTE AT:   # === STEP 6: list_transactions ===
+═══════════════════════════════════════════════════════════════════════════
+
+@mcp.tool(description="List transactions.")
+def list_transactions(account_number: str) -> str:
+
+    method = "list_transactions"
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute(
+        "SELECT type, amount, timestamp FROM transactions WHERE account_number=?",
+        (account_number,)
+    )
+
+    rows = cursor.fetchall()
+    conn.close()
+
+    log(method, "success", count=len(rows))
+
+    if not rows:
+        return "No transactions."
+
+    return "\n".join([f"{r['timestamp']} | {r['type']} | {r['amount']}" for r in rows])
+
+
+═══════════════════════════════════════════════════════════════════════════
+ SNIPPET 7 — search_account
+═══════════════════════════════════════════════════════════════════════════
+ WHAT:       Looks up an account by name (exact match, then fuzzy).
+ CONCEPTS:   "helper" tools that exist for the LLM, not the user ·
+             how the system prompt teaches the LLM to chain tools
+             (see SYSTEM_PROMPT in Agent-Client/config.py)
+ PASTE AT:   # === STEP 7: search_account ===
+═══════════════════════════════════════════════════════════════════════════
+
+@mcp.tool(description="Search account.")
+def search_account(name: str) -> str:
+
+    method = "search_account"
+
+    if not name:
+        log(method, "failed", reason="invalid_name")
+        return "Invalid name."
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT account_number FROM accounts WHERE LOWER(name)=?", (name.lower(),))
+    row = cursor.fetchone()
+
+    if row:
+        conn.close()
+        log(method, "success", type="exact_match", name=name)
+        return f"Account found: {row['account_number']}"
+
+    cursor.execute("SELECT account_number, name, balance FROM accounts")
+    matches = [
+        f"{r['account_number']}: {r['name']}"
+        for r in cursor.fetchall()
+        if name.lower() in r["name"].lower()
+    ]
+
+    conn.close()
+
+    if matches:
+        log(method, "success", type="partial_match", matches=len(matches))
+        return "Matches:\n" + "\n".join(matches)
+
+    log(method, "failed", reason="not_found", name=name)
+    return "No account found."
+
+
+═══════════════════════════════════════════════════════════════════════════
+ ALL 7 SNIPPETS PASTED?
+═══════════════════════════════════════════════════════════════════════════
+
+You're done with the scaffold. Time for the demo:
+
+  Terminal 1:
+    cd Vault-AI/MCP-Server
+    python banking_mcp_lab.py
+
+  Terminal 2:
+    cd Vault-AI/Agent-Client
+    streamlit run app.py
+
+Try the sidebar quick-prompts and watch the LLM choose which tool to call.
+Open the 🔧 expanders to see the tool name + JSON args + JSON result.
+
+═══════════════════════════════════════════════════════════════════════════

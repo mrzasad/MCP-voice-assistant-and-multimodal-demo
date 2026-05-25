@@ -1,0 +1,17 @@
+Agent Client — run commands
+============================
+
+Prerequisite: the MCP server must already be running on port 5173.
+Start it first in a separate terminal (see Vault-AI/MCP-Server/run_commands.txt):
+     cd Vault-AI/MCP-Server
+     python banking_mcp_lab.py
+
+Then run the Agent-Client:
+  1. From project root:
+       source .venv/bin/activate
+  2. cd Vault-AI/Agent-Client
+  3. streamlit run app.py
+
+The Agent connects to  http://127.0.0.1:5173/mcp  (see MCP_SOURCE in
+agent.py). If you get a connection error, the MCP server isn't running
+or is listening on the wrong transport/port.

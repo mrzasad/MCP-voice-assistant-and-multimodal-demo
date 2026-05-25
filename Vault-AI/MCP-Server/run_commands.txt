@@ -1,0 +1,19 @@
+Banking MCP Server — run commands
+==================================
+
+Setup (once, from the project root):
+  ./setup.sh
+  cp .env.example .env       # then open .env and fill in your API keys
+
+Run the MCP server (Terminal 1):
+  1. From project root:
+       source .venv/bin/activate
+  2. cd Vault-AI/MCP-Server
+  3. Start the server:
+       python banking_mcp_lab.py
+
+  The server binds to port 5173. If you get a port-in-use error,
+  another process is on 5173 — close it first.
+
+Then start the Agent-Client (Terminal 2):
+  See Vault-AI/Agent-Client/run_commands.txt
